@@ -1,6 +1,6 @@
 # HY2 + WARP Toolkit
 
-更新：2026-10-26。全新 Ubuntu VPS 的参考安装器：**HY2 / UDP 443 + VLESS WebSocket TLS / TCP 443**，共用选择性 WARP 分流，另附私有备份与同机恢复工具。
+更新：2026-12-12。全新 Ubuntu VPS 的参考安装器：**HY2 / UDP 443 + VLESS WebSocket TLS / TCP 443**，共用选择性 WARP 分流，另附私有备份与同机恢复工具。
 
 公开仓库：[shitanlylee0516/hy2-warp-toolkit](https://github.com/shitanlylee0516/hy2-warp-toolkit)。MIT 许可证。只发布通用源码、测试和文档，不包含节点凭证或真实服务器备份。
 
@@ -62,7 +62,9 @@ sudo bash install-hy2.sh --ip YOUR_PUBLIC_IPV4 --email you@example.com --accept-
                                       两条节点使用相同分流
 ~~~
 
-- Google、Gemini、AI Studio、Antigravity 相关 Google/API 域名走 WARP。
+- 对 `google.com`、`googleapis.com` 及其子域的 TCP 请求，两个入口都只解析 IPv4，并向 WARP 提交数字 IPv4 目标。无法匹配 IPv4 时拒绝连接，避免回落到旧规则。
+- 包括 Gemini、AI Studio、Google 登录和相关 API。其他独立域名（如 YouTube、Meta）沿用原规则。未识别域名的纯 IP 请求不在此范围。
+- 新安装生成配置时生效，下载更新不会改动现有部署。此设置不固定公网出口 IP，也不保证地区判定或账号资格。
 - YouTube、youtu.be、youtube-nocookie、googlevideo、ytimg、ggpht 走同一 WARP，减少跳转前后的出口差异。
 - Muse、Meta、Facebook、Instagram 及列出的相关资源域名走 WARP。
 - 相关域名 UDP 443 被拒绝，使支持回落的客户端使用 TCP；其他流量默认走 VPS 原出口。

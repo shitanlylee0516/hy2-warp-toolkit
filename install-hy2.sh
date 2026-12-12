@@ -76,6 +76,13 @@ def config(s):
     rules = [deny, {'domain_suffix': ['localhost', 'local'], 'action': 'reject'},
              {'action': 'sniff', 'timeout': '500ms'},
              {'domain_suffix': SUFFIXES, 'network': 'udp', 'port': 443, 'action': 'reject'}]
+    google_hosts = [h for h in HOSTS if h.endswith(('.google.com', '.googleapis.com'))] + ['accounts.google.com', 'oauth2.googleapis.com', 'www.google.com']
+    rules += [{'domain': [h], 'network': 'tcp', 'action': 'route-options', 'override_address': h} for h in google_hosts]
+    rules += [
+        {'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'action': 'resolve', 'server': 'security-local', 'strategy': 'ipv4_only'},
+        {'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'ip_cidr': ['0.0.0.0/0'], 'action': 'route', 'outbound': 'warp-google'},
+        {'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'action': 'reject'},
+    ]
     rules += [{'domain': [h], 'network': 'tcp', 'action': 'route',
                'outbound': 'warp-google', 'override_address': h} for h in HOSTS]
     rules += [{'domain_suffix': SUFFIXES, 'action': 'route', 'outbound': 'warp-google'},
@@ -161,7 +168,17 @@ def self_test():
     assert r[-2] == {'action': 'resolve', 'server': 'security-local'}
     assert c['route']['final'] == 'direct'
     assert c['outbounds'][1]['server'] == '127.0.0.1'
-    assert {x['override_address'] for x in r if 'override_address' in x} == set(HOSTS)
+    expected_google = [h for h in HOSTS if h.endswith(('.google.com', '.googleapis.com'))] + ['accounts.google.com', 'oauth2.googleapis.com', 'www.google.com']
+    assert len(expected_google) == 9
+    assert {x['override_address'] for x in r if x.get('action') == 'route-options'} == set(expected_google)
+    assert {x['override_address'] for x in r if x.get('action') == 'route' and 'override_address' in x} == set(HOSTS)
+    g_resolve = r.index({'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'action': 'resolve', 'server': 'security-local', 'strategy': 'ipv4_only'})
+    g_route = r.index({'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'ip_cidr': ['0.0.0.0/0'], 'action': 'route', 'outbound': 'warp-google'})
+    g_reject = r.index({'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'action': 'reject'})
+    first_host_route = next(i for i, x in enumerate(r) if x.get('action') == 'route' and 'override_address' in x)
+    assert all(i < g_resolve and x['domain'] == [x['override_address']] for i, x in enumerate(r) if x.get('action') == 'route-options')
+    assert g_resolve < g_route < g_reject < first_host_route
+    assert tcp_config(s)['route']['rules'] == r
     general = next(i for i,x in enumerate(r) if x.get('domain_suffix') == SUFFIXES and x.get('action') == 'route')
     assert all(i < general and x['domain'] == [x['override_address']] for i,x in enumerate(r) if 'override_address' in x)
     for bad in ['x;id.example.com', 'https://example.com', 'a..com', '-x.com', '127.0.0.1']:

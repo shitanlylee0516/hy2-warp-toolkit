@@ -1,6 +1,6 @@
 # HY2 + WARP Toolkit
 
-更新：2026-12-12。全新 Ubuntu VPS 的参考安装器：**HY2 / UDP 443 + VLESS WebSocket TLS / TCP 443**，共用选择性 WARP 分流，另附私有备份与同机恢复工具。
+更新：2026-12-16。全新 Ubuntu VPS 的参考安装器：**HY2 / UDP 443 + VLESS WebSocket TLS / TCP 443**，共用选择性 WARP 分流，另附私有备份与同机恢复工具。
 
 公开仓库：[shitanlylee0516/hy2-warp-toolkit](https://github.com/shitanlylee0516/hy2-warp-toolkit)。MIT 许可证。只发布通用源码、测试和文档，不包含节点凭证或真实服务器备份。
 
@@ -62,7 +62,7 @@ sudo bash install-hy2.sh --ip YOUR_PUBLIC_IPV4 --email you@example.com --accept-
                                       两条节点使用相同分流
 ~~~
 
-- 对 `google.com`、`googleapis.com` 及其子域的 TCP 请求，两个入口都只解析 IPv4，并向 WARP 提交数字 IPv4 目标。无法匹配 IPv4 时拒绝连接，避免回落到旧规则。
+- 对 `google.com`、`googleapis.com` 及其子域的 TCP 请求，两个入口新装时默认只解析 IPv4，并向 WARP 提交数字 IPv4 目标。无法匹配 IPv4 时拒绝连接，避免回落到旧规则。
 - 包括 Gemini、AI Studio、Google 登录和相关 API。其他独立域名（如 YouTube、Meta）沿用原规则。未识别域名的纯 IP 请求不在此范围。
 - 新安装生成配置时生效，下载更新不会改动现有部署。此设置不固定公网出口 IP，也不保证地区判定或账号资格。
 - YouTube、youtu.be、youtube-nocookie、googlevideo、ytimg、ggpht 走同一 WARP，减少跳转前后的出口差异。
@@ -140,3 +140,46 @@ bash install-hy2.sh --plan --domain node.example.com --email you@example.com
 参见 [SECURITY.md](SECURITY.md) 和 [MIT LICENSE](LICENSE)。sing-box、Nginx、Certbot、WARP 各自的许可证或条款仍适用；不重新分发其二进制。
 
 官方：[sing-box 1.14.4](https://github.com/SagerNet/sing-box/releases/tag/v1.14.4)、[Nginx WebSocket](https://nginx.org/en/docs/http/websocket.html)、[短期 IP 证书](https://letsencrypt.org/2026/03/11/shorter-certs-certbot)、[WARP 软件源](https://pkg.cloudflareclient.com/)。
+
+## Google 双线路工具（按需启用）
+
+本工具独立于安装器。默认不安装计划任务，不持续发请求。新节点初始使用 IPv4。切换只改两个入口中 Google TCP 的解析策略和地址匹配，要求域名与目标地址族同时匹配。已有 IPv4 旧模板切换时也会修正这一条件。请勿通过重装节点升级。
+
+### 部署
+
+1. 核对 SHA256SUMS。服务器需采用本项目双入口、WARP 本机 SOCKS、systemd、Python 3.10+ 和 curl。需匹配现有 Google 解析、路由、拒绝三条规则，旧版缺失时工具会停止。先另存现有配置和旧工具。以管理员身份在服务器源码目录执行以下命令。
+
+~~~bash
+sudo install -m 700 google_route.py /usr/local/sbin/google_route.py
+sudo python3 /usr/local/sbin/google_route.py status
+~~~
+
+2. Windows 电脑需安装 Python 3.10+、Bitvise SSH Client 和已登录的 Antigravity CLI。先手动验证主机密钥，在本机保存仅本人可访问、能无人值守登录该服务器的 Bitvise 配置。当前工具需要服务器管理权限。不要把 SSH 配置、密钥或账号凭据上传到仓库。
+3. 把 google_watch.py 和 google-check.cmd 复制到独立的本地私人目录。在同目录创建 UTF-8 无 BOM 的 settings.json。以下值仅作示例，请替换成本机绝对路径、模型名和指向同一服务器的本地 HTTP 代理端口。不要填写 API 密钥。
+
+~~~json
+{
+  "profile": "C:/Private/server.tlp",
+  "bitvise": "C:/Program Files/Bitvise SSH Client",
+  "agy": "C:/Tools/agy.exe",
+  "model": "YOUR_MODEL",
+  "require_local_port": 10808
+}
+~~~
+
+### 使用
+
+双击 google-check.cmd 运行一次自动诊断。也可在该目录的命令提示符指定模式。
+
+| 命令 | 行为 |
+|---|---|
+| google-check.cmd status | 查询当前线路，不请求模型 |
+| google-check.cmd diagnose | 分别测试两条线路，不修改配置 |
+| google-check.cmd auto | 当前模型明确报地区错误、隔离复测相同、另一条成功时才切换。尝试切换后冷却 3 小时 |
+| google-check.cmd ipv4 或 ipv6 | 指定目标，跳过冷却和当前线路错误判定，仍需目标测试成功。已在目标线路时不变更 |
+
+实际测试消耗 CLI 账号额度，按个人订阅计费规则执行。成功只代表测试模型当时可用，网页、视频及其他账号请另行复核。工具不处理账号验证、配额或服务资格。遵守服务条款及当地规定。
+
+服务器探测临时监听回环地址 39424 或 39426，通过 SSH 转发，仅允许指定 Google TCP 目标，最长 150 秒。正式切换前备份至 /var/backups/google-dual/ 下独立目录。先检查两个候选配置，再依次重启 TCP 和 HY2，连接会短暂中断。正式模型复测成功后确认，否则尝试回退。未确认时服务器 240 秒定时器触发回退。该定时器只在切换时创建，服务器重启会清除临时定时器。
+
+若切换时服务器重启、SSH 中断或另有配置编辑，检查 google_watch.log、两项服务状态和 /var/backups/google-dual/pending.json。仍有待确认记录时，核对其中 token 与备份后可在服务器用 sudo python3 /usr/local/sbin/google_route.py rollback TOKEN 恢复。遇到外部配置变化须人工核对，避免覆盖。请勿公开日志、备份或个人配置。

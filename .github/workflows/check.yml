@@ -24,3 +24,6 @@ jobs:
           python3 test_offline.py
           python3 test_archive_independent.py hy2-backup.sh
           python3 test_transactions.py hy2-backup.sh
+          python3 test_dual.py
+          python3 test_guard.py
+          python3 test_watch.py

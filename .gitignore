@@ -29,3 +29,8 @@ __pycache__/
 # CLI logs and lock files
 *.log
 *.lock
+settings.json
+google_watch_state.json
+*.tlp
+*.bscp
+*.log.*

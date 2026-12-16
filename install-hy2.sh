@@ -80,7 +80,7 @@ def config(s):
     rules += [{'domain': [h], 'network': 'tcp', 'action': 'route-options', 'override_address': h} for h in google_hosts]
     rules += [
         {'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'action': 'resolve', 'server': 'security-local', 'strategy': 'ipv4_only'},
-        {'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'ip_cidr': ['0.0.0.0/0'], 'action': 'route', 'outbound': 'warp-google'},
+        {'type': 'logical', 'mode': 'and', 'rules': [{'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp'}, {'ip_cidr': ['0.0.0.0/0']}], 'action': 'route', 'outbound': 'warp-google'},
         {'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'action': 'reject'},
     ]
     rules += [{'domain': [h], 'network': 'tcp', 'action': 'route',
@@ -173,7 +173,7 @@ def self_test():
     assert {x['override_address'] for x in r if x.get('action') == 'route-options'} == set(expected_google)
     assert {x['override_address'] for x in r if x.get('action') == 'route' and 'override_address' in x} == set(HOSTS)
     g_resolve = r.index({'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'action': 'resolve', 'server': 'security-local', 'strategy': 'ipv4_only'})
-    g_route = r.index({'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'ip_cidr': ['0.0.0.0/0'], 'action': 'route', 'outbound': 'warp-google'})
+    g_route = r.index({'type': 'logical', 'mode': 'and', 'rules': [{'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp'}, {'ip_cidr': ['0.0.0.0/0']}], 'action': 'route', 'outbound': 'warp-google'})
     g_reject = r.index({'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'action': 'reject'})
     first_host_route = next(i for i, x in enumerate(r) if x.get('action') == 'route' and 'override_address' in x)
     assert all(i < g_resolve and x['domain'] == [x['override_address']] for i, x in enumerate(r) if x.get('action') == 'route-options')

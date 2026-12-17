@@ -155,7 +155,7 @@ sudo python3 /usr/local/sbin/google_route.py status
 ~~~
 
 2. Windows 电脑需安装 Python 3.10+、Bitvise SSH Client 和已登录的 Antigravity CLI。先手动验证主机密钥，在本机保存仅本人可访问、能无人值守登录该服务器的 Bitvise 配置。当前工具需要服务器管理权限。不要把 SSH 配置、密钥或账号凭据上传到仓库。
-3. 把 google_watch.py 和 google-check.cmd 复制到独立的本地私人目录。在同目录创建 UTF-8 无 BOM 的 settings.json。以下值仅作示例，请替换成本机绝对路径、模型名和指向同一服务器的本地 HTTP 代理端口。不要填写 API 密钥。
+3. 把 google_watch.py、products.py、bridge.py 和 google-check.cmd 复制到独立的本地私人目录。在同目录创建 UTF-8 无 BOM 的 settings.json。以下值仅作示例，请替换成本机绝对路径、模型名和指向同一服务器的本地 HTTP 代理端口。不要填写 API 密钥。
 
 ~~~json
 {
@@ -171,15 +171,21 @@ sudo python3 /usr/local/sbin/google_route.py status
 
 双击 google-check.cmd 运行一次自动诊断。也可在该目录的命令提示符指定模式。
 
+### 三项独立检测
+
+安装桌面版 Chrome。在私人工具目录用启动器对应的 Python 执行 `python -m pip install --target deps playwright==1.66.0`，无需下载其他浏览器。首次运行 `google-check.cmd login`，在独立窗口登录 Gemini 和 AI Studio，确认账号后关闭该窗口。会话仅保存在本机 %LOCALAPPDATA%\GoogleRouteBrowser，勿分享该目录。登录过期时重复此步骤。CLI 使用自己的登录状态，请自行核对账号。
+
+只在手动启动时检查。检测窗口会自动打开并关闭，期间请勿操作。Gemini 检查登录后的导航和输入栏，AI Studio 检查模型标识及设置并捕获地区报错，两者均不发送提示词。Antigravity CLI 每轮发送一次最短模型测试。日志只记录状态和线路，不记录网页内容。网页改版、非中英文界面、模型未加载等均可能产生 unknown。出现 login 或 unknown 时自动模式保留原线路。region- 后的数字依次代表 0 Gemini、1 AI Studio、2 Antigravity，可组合。三项独立判断，共用一条 Google 线路，若两边各有失败则不切换。仅诊断模式会显示两条线路各自的结果。切换后复测未全部通过会请求回退。无需更改已有双线路服务器组件。
+
 | 命令 | 行为 |
 |---|---|
 | google-check.cmd status | 查询当前线路，不请求模型 |
 | google-check.cmd diagnose | 分别测试两条线路，不修改配置 |
-| google-check.cmd auto | 当前模型明确报地区错误、隔离复测相同、另一条成功时才切换。尝试切换后冷却 3 小时 |
+| google-check.cmd auto | 出现地区错误的产品集合在隔离复测中一致、其余产品正常且备用线路三项通过时才切换。尝试切换后冷却 3 小时 |
 | google-check.cmd ipv4 或 ipv6 | 指定目标，跳过冷却和当前线路错误判定，仍需目标测试成功。已在目标线路时不变更 |
 
-实际测试消耗 CLI 账号额度，按个人订阅计费规则执行。成功只代表测试模型当时可用，网页、视频及其他账号请另行复核。工具不处理账号验证、配额或服务资格。遵守服务条款及当地规定。
+实际测试消耗 CLI 账号额度，按个人订阅计费规则执行。网页检测只验证界面就绪，视频生成、模型调用和其他账号需另行复核。工具不处理账号验证、配额或服务资格。遵守服务条款及当地规定。
 
-服务器探测临时监听回环地址 39424 或 39426，通过 SSH 转发，仅允许指定 Google TCP 目标，最长 150 秒。正式切换前备份至 /var/backups/google-dual/ 下独立目录。先检查两个候选配置，再依次重启 TCP 和 HY2，连接会短暂中断。正式模型复测成功后确认，否则尝试回退。未确认时服务器 240 秒定时器触发回退。该定时器只在切换时创建，服务器重启会清除临时定时器。
+服务器探测临时监听回环地址 39424 或 39426，通过 SSH 转发，仅允许指定 Google TCP 目标，最长 150 秒。正式切换前备份至 /var/backups/google-dual/ 下独立目录。先检查两个候选配置，再依次重启 TCP 和 HY2，连接会短暂中断。正式线路三项复测成功后确认，否则尝试回退。未确认时服务器 240 秒定时器触发回退。该定时器只在切换时创建，服务器重启会清除临时定时器。
 
 若切换时服务器重启、SSH 中断或另有配置编辑，检查 google_watch.log、两项服务状态和 /var/backups/google-dual/pending.json。仍有待确认记录时，核对其中 token 与备份后可在服务器用 sudo python3 /usr/local/sbin/google_route.py rollback TOKEN 恢复。遇到外部配置变化须人工核对，避免覆盖。请勿公开日志、备份或个人配置。

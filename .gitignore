@@ -34,3 +34,7 @@ google_watch_state.json
 *.tlp
 *.bscp
 *.log.*
+
+deps/
+GoogleRouteBrowser/
+*.bundle

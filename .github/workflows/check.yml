@@ -27,3 +27,4 @@ jobs:
           python3 test_dual.py
           python3 test_guard.py
           python3 test_watch.py
+          python3 test_products.py

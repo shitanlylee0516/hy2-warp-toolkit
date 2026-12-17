@@ -61,6 +61,10 @@ class TestGoogleWatchOffline(unittest.TestCase):
 
     def test_main_auto_switch_and_cooldown(self):
         cases = [
+            ("region-1", "region-1", "ok", True),
+            ("region-0", "region-1", "ok", False),
+            ("region-2", "region-2", "unknown", False),
+            ("region-01", "region-01", "ok", True),
             ("ok", "region", "ok", False),
             ("unknown", "region", "ok", False),
             ("region", "ok", "ok", False),
@@ -70,6 +74,9 @@ class TestGoogleWatchOffline(unittest.TestCase):
             ("region", "region", "ok", True),
         ]
         for prod, iso6, iso4, expect_switch in cases:
+            state = os.path.join(self.tmpdir.name, "google_watch_state.json")
+            if os.path.exists(state):
+                os.unlink(state)
             with self.subTest(prod=prod, iso6=iso6, iso4=iso4):
                 with (
                     patch.object(w, "DirLock", contextlib.nullcontext),

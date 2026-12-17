@@ -162,7 +162,23 @@ def wait_for_stnlc_socket(port: int, pid: int, timeout: float = TUNNEL_WAIT_SECO
     raise RuntimeError(f"stnlc PID {pid} did not bind 127.0.0.1:{port} in time")
 
 
-def run_model_test(settings: dict, proxy_port: int | None = None) -> str:
+def run_model_test(settings, proxy_port=None):
+    import products
+    log = logging.getLogger("google_watch")
+    try:
+        pages = products.web(proxy_port, int(settings["require_local_port"]))
+    except Exception as exc:
+        log.warning("Browser unavailable (%s). Close diagnostic Chrome and check installation.", type(exc).__name__)
+        pages = ("unknown", "unknown")
+    try:
+        cli = run_cli(settings, proxy_port)
+    except Exception:
+        cli = "unknown"
+    log.info("Gemini=%s AI-Studio=%s Antigravity=%s", *pages, cli)
+    return products.combine((*pages, cli))
+
+
+def run_cli(settings: dict, proxy_port: int | None = None) -> str:
     env = os.environ.copy()
     env["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true"
     if proxy_port is None and settings.get("require_local_port"):
@@ -325,7 +341,7 @@ def apply_and_verify(settings: dict, target_v: int, logger: logging.Logger) -> i
         return 1
 
     prod_res = run_model_test(settings)
-    logger.info("Post-apply production model result=%s", prod_res)
+    logger.info("Post-apply production products result=%s", prod_res)
     if prod_res == "ok":
         conf = run_sexec(settings, f"confirm {token}", expect_gd=True)
         if conf != "confirmed":
@@ -347,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--settings", required=True, help="Absolute path to settings JSON")
     parser.add_argument(
         "--mode",
-        choices=("auto", "diagnose", "status", "ipv4", "ipv6"),
+        choices=("auto", "diagnose", "status", "ipv4", "ipv6", "login"),
         default="diagnose",
     )
     args = parser.parse_args(argv)
@@ -360,6 +376,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.mode in ("auto","ipv4","ipv6") and settings.get("require_local_port"):
             with socket.create_connection(("127.0.0.1", int(settings["require_local_port"])), timeout=3):
                 pass
+        if args.mode == "login":
+            import products
+            chrome = next(Path(os.environ[k]) / "Google/Chrome/Application/chrome.exe"
+                          for k in ("PROGRAMFILES","LOCALAPPDATA","PROGRAMFILES(X86)")
+                          if k in os.environ and (Path(os.environ[k]) / "Google/Chrome/Application/chrome.exe").is_file())
+            subprocess.Popen([str(chrome), "--no-first-run", "--disable-quic", "--disable-sync",
+                              "--user-data-dir=" + str(Path(os.environ["LOCALAPPDATA"]) / "GoogleRouteBrowser"),
+                              "--proxy-server=http://127.0.0.1:" + str(int(settings["require_local_port"])),
+                              *products._URLS.values()])
+            logger.info("Sign in to both sites, then close the diagnostic Chrome window.")
+            return 0
         current_v = get_status(settings)
         logger.info("Current remote status=IPv%d", current_v)
         if args.mode == "status":
@@ -382,10 +409,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if ("ok" in (r4, r6)) else 1
 
         prod_res = run_model_test(settings)
-        logger.info("Production model result=%s", prod_res)
+        logger.info("Production products result=%s", prod_res)
         if prod_res == "ok":
             return 0
-        if prod_res != "region":
+        if not (prod_res == "region" or prod_res.startswith("region-")):
             logger.warning("Production result is %s; failing closed", prod_res)
             return 1
 
@@ -395,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
 
         opposite_v = 6 if current_v == 4 else 4
         cur_iso = probe_isolated(settings, current_v, logger)
-        if cur_iso != "region":
+        if cur_iso != prod_res:
             logger.warning("Current isolated IPv%d=%s (expected region); aborting", current_v, cur_iso)
             return 1
         opp_iso = probe_isolated(settings, opposite_v, logger)

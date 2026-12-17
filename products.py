@@ -19,7 +19,30 @@ _URLS = {
 }
 
 
-def classify(product, text):
+def _gemini_editor_ready(page) -> bool:
+    try:
+        return bool(page.evaluate("""() => {
+            if (location.origin !== 'https://gemini.google.com') return false;
+            if (!/^\\/app(\\/|$)/.test(location.pathname)) return false;
+            const sel = 'rich-textarea textarea, rich-textarea [contenteditable="true"], main textarea, main [contenteditable="true"], [role="main"] textarea, [role="main"] [contenteditable="true"], [role="textbox"][contenteditable="true"]';
+            for (const el of document.querySelectorAll(sel)) {
+                if (el.matches(':disabled') || el.readOnly || !el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})) continue;
+                if (el.getAttribute('aria-disabled') === 'true' || el.getAttribute('aria-readonly') === 'true') continue;
+                if (el.closest('[inert], [aria-disabled="true"], [aria-readonly="true"], [hidden], [aria-hidden="true"], [role="dialog"], dialog, [role="search"], [role="searchbox"], input[type="search"]')) continue;
+                const s = getComputedStyle(el);
+                if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) continue;
+                const r = el.getBoundingClientRect();
+                if (r.width <= 0 || r.height <= 0) continue;
+                if (r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) continue;
+                return true;
+            }
+            return false;
+        }"""))
+    except Exception:
+        return False
+
+
+def classify(product, text, *, editor_ready=False):
     if not text:
         return "unknown"
     if any(line.strip().startswith(m) or line.strip().startswith("Failed to list models: " + m) for line in text.splitlines() for m in _REGION):
@@ -29,9 +52,9 @@ def classify(product, text):
     if "Failed to list models" in text or "Quota exceeded" in text or "Permission denied" in text:
         return "unknown"
     if product == "gemini":
-        en = "New chat" in text and "Scheduled" in text and "Ask Gemini" in text
-        zh = "发起新对话" in text and "已安排" in text and "问问 Gemini" in text
-        return "ok" if (en or zh) else "unknown"
+        en = "New chat" in text and "Scheduled" in text
+        zh = "发起新对话" in text and "已安排" in text
+        return "ok" if editor_ready and (en or zh) else "unknown"
     if product == "studio":
         has_model = bool(re.search(r"gemini-[a-z0-9.-]+", text, re.I))
         if "Run settings" in text and has_model and "System instructions" in text:
@@ -81,7 +104,7 @@ def web(port, normal, names=("gemini","studio")):
                     for k, pg in pages.items():
                         if sticky[k]:
                             continue
-                        st = classify(k, _read_text(pg))
+                        st = classify(k, _read_text(pg), editor_ready=(k == "gemini" and _gemini_editor_ready(pg)))
                         if st == "region":
                             sticky[k] = True
                             res[k] = "region"

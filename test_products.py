@@ -22,8 +22,19 @@ class TestProducts(unittest.TestCase):
         self.assertEqual(products.classify("studio", "Sign in"), "login")
 
     def test_classify_ok_gemini(self):
-        self.assertEqual(products.classify("gemini", "New chat Scheduled Ask Gemini"), "ok")
+        self.assertEqual(products.classify("gemini", "New chat Scheduled Ask Gemini", editor_ready=True), "ok")
         self.assertEqual(products.classify("gemini", "Ask Gemini"), "unknown")
+
+    def test_rotating_gemini_prompts(self):
+        for nav in ("New chat Scheduled", "发起新对话 已安排"):
+            for hint in ("Ask Gemini", "问问 Gemini", "输入 @", "", "Try something new"):
+                self.assertEqual(products.classify("gemini", nav + hint, editor_ready=True), "ok")
+                self.assertEqual(products.classify("gemini", nav + hint), "unknown")
+        for text, expected in [("New chat", "unknown"), ("登录", "login"),
+                               ("Gemini 目前不支持你所在的地区", "region"),
+                               ("Permission denied", "unknown")]:
+            prefix = "" if text == "New chat" else "发起新对话 已安排\n"
+            self.assertEqual(products.classify("gemini", prefix + text, editor_ready=True), expected)
 
     def test_classify_ok_studio(self):
         text = "Run settings gemini-4-test System instructions"

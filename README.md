@@ -175,7 +175,7 @@ sudo python3 /usr/local/sbin/google_route.py status
 
 安装桌面版 Chrome。在私人工具目录用启动器对应的 Python 执行 `python -m pip install --target deps playwright==1.66.0`，无需下载其他浏览器。首次运行 `google-check.cmd login`，在独立窗口登录 Gemini 和 AI Studio，确认账号后关闭该窗口。会话仅保存在本机 %LOCALAPPDATA%\GoogleRouteBrowser，勿分享该目录。登录过期时重复此步骤。CLI 使用自己的登录状态，请自行核对账号。
 
-只在手动启动时检查。检测窗口会自动打开并关闭，期间请勿操作。Gemini 检查登录后的导航和输入栏，AI Studio 检查 ListModels 请求，要求 HTTP 200 且 JSON 包含 Gemini 模型标识，并捕获明确的地区报错，两者均不发送提示词。Antigravity CLI 每轮发送一次最短模型测试。仅对 unknown 项额外重试一次，CLI 重试会再消耗一次请求。登录提示或明确的地区错误不重试。普通 403、空列表、缺少请求、无法解析均视为 unknown。日志只保留模型列表的 HTTP 状态码及判断结果，不保存响应内容。日志只记录状态和线路，不记录网页内容。网页改版、非中英文界面、模型未加载等均可能产生 unknown。出现 login 或 unknown 时自动模式保留原线路。region- 后的数字依次代表 0 Gemini、1 AI Studio、2 Antigravity，可组合。三项独立判断，共用一条 Google 线路，若两边各有失败则不切换。仅诊断模式会显示两条线路各自的结果。切换后复测未全部通过会请求回退。无需更改已有双线路服务器组件。
+只在手动启动时检查。检测窗口会自动打开并关闭，期间请勿操作。Gemini 检查登录后的导航和可见、可编辑的对话输入栏，不依赖轮换提示文字，AI Studio 检查 ListModels 请求，要求 HTTP 200 且 JSON 包含 Gemini 模型标识，并捕获明确的地区报错，两者均不发送提示词。Antigravity CLI 每轮发送一次最短模型测试。仅对 unknown 项额外重试一次，CLI 重试会再消耗一次请求。登录提示或明确的地区错误不重试。普通 403、空列表、缺少请求、无法解析均视为 unknown。日志只保留模型列表的 HTTP 状态码及判断结果，不保存响应内容。日志只记录状态和线路，不记录网页内容。网页改版、非中英文界面、模型未加载等均可能产生 unknown。出现 login 或 unknown 时自动模式保留原线路。region- 后的数字依次代表 0 Gemini、1 AI Studio、2 Antigravity，可组合。三项独立判断，共用一条 Google 线路，若两边各有失败则不切换。仅诊断模式会显示两条线路各自的结果。切换后复测未全部通过会请求回退。无需更改已有双线路服务器组件。
 
 | 命令 | 行为 |
 |---|---|

@@ -163,7 +163,7 @@ def wait_for_stnlc_socket(port: int, pid: int, timeout: float = TUNNEL_WAIT_SECO
 
 
 def run_model_test(settings, proxy_port=None):
-    import products
+    import products, studio_check
     log = logging.getLogger("google_watch")
     try:
         pages = products.web(proxy_port, int(settings["require_local_port"]))
@@ -174,6 +174,13 @@ def run_model_test(settings, proxy_port=None):
         cli = run_cli(settings, proxy_port)
     except Exception:
         cli = "unknown"
+    if "unknown" in (*pages,cli):
+        log.info("Retry once: %s", [name for name,value in zip(("Gemini","AI-Studio","Antigravity"),(*pages,cli)) if value == "unknown"])
+        time.sleep(1)
+        g,a,cli = studio_check.retry_once(pages,cli,
+            lambda names: products.web(proxy_port,int(settings["require_local_port"]),names),
+            lambda: run_cli(settings,proxy_port))
+        pages = (g,a)
     log.info("Gemini=%s AI-Studio=%s Antigravity=%s", *pages, cli)
     if settings.get("observer") is True and "_phase" in settings:
         try:
@@ -247,6 +254,17 @@ def run_cli(settings: dict, proxy_port: int | None = None) -> str:
 
 
 def probe_isolated(settings: dict, version: int, logger: logging.Logger) -> str:
+    for attempt in range(2):
+        try:
+            return _isolated_attempt(settings, version, logger)
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+            logger.warning("IPv%d isolated channel unavailable (%s), attempt %d/2",version,type(error).__name__,attempt+1)
+            if not attempt:
+                time.sleep(2)
+    return "unknown"
+
+
+def _isolated_attempt(settings, version, logger):
     remote_port = PROBE_BASE_PORT + version
     local_port = find_free_port()
     stnlc = str(Path(settings["bitvise"]) / "stnlc.exe")

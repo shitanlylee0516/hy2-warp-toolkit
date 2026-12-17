@@ -49,7 +49,8 @@ def _read_text(page):
         return ""
 
 
-def web(port, normal):
+def web(port, normal, names=("gemini","studio")):
+    import studio_check, logging
     if port is None:
         port = normal
     sys.path.insert(0, str(Path(__file__).resolve().parent / "deps"))
@@ -68,14 +69,14 @@ def web(port, normal):
             )
             try:
                 p1 = ctx.pages[0] if ctx.pages else ctx.new_page()
-                p2 = ctx.new_page()
-                pages = {"gemini": p1, "studio": p2}
+                pages = {k: (p1 if i == 0 else ctx.new_page()) for i,k in enumerate(names)}
+                results = studio_check.attach(pages["studio"]) if "studio" in pages else []
                 for k, pg in pages.items():
                     try:
-                        pg.goto(_URLS[k], wait_until="commit", timeout=15000)
+                        pg.goto(_URLS[k], wait_until="commit", timeout=8500)
                     except Exception:
                         pass
-                deadline = time.monotonic() + 18.0
+                deadline = time.monotonic() + 15.0
                 while time.monotonic() < deadline:
                     for k, pg in pages.items():
                         if sticky[k]:
@@ -86,7 +87,11 @@ def web(port, normal):
                             res[k] = "region"
                         else:
                             res[k] = st
-                    time.sleep(0.4)
+                    p1.wait_for_timeout(400)
+                if "studio" in pages:
+                    res["studio"] = studio_check.verdict(res["studio"], results)
+                    logging.getLogger("google_watch").info("AI Studio ListModels HTTP=%s result=%s",
+                        [code for code,_ in results],res["studio"])
             finally:
                 ctx.close()
         for k, url in _URLS.items():

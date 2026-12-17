@@ -22,15 +22,16 @@ PrivateTmp=yes
 EOF
 cat >/etc/systemd/system/warp-observer.timer <<'EOF'
 [Unit]
-Description=Quarter-hour WARP observation
+Description=Every minute WARP observation
 [Timer]
-OnCalendar=*-*-* *:00,15,30,45:00
+OnCalendar=*-*-* *:*:00
 AccuracySec=1s
 Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
 systemctl daemon-reload
-systemctl enable --now warp-observer.timer
+systemctl enable warp-observer.timer
+systemctl restart warp-observer.timer
 systemctl start warp-observer.service
 systemctl is-active warp-observer.timer

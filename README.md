@@ -155,7 +155,7 @@ sudo python3 /usr/local/sbin/google_route.py status
 ~~~
 
 2. Windows 电脑需安装 Python 3.10+、Bitvise SSH Client 和已登录的 Antigravity CLI。先手动验证主机密钥，在本机保存仅本人可访问、能无人值守登录该服务器的 Bitvise 配置。当前工具需要服务器管理权限。不要把 SSH 配置、密钥或账号凭据上传到仓库。
-3. 把 google_watch.py、products.py、bridge.py 和 google-check.cmd 复制到独立的本地私人目录。在同目录创建 UTF-8 无 BOM 的 settings.json。以下值仅作示例，请替换成本机绝对路径、模型名和指向同一服务器的本地 HTTP 代理端口。不要填写 API 密钥。
+3. 把 google_watch.py、products.py、studio_check.py、bridge.py 和 google-check.cmd 复制到独立的本地私人目录。在同目录创建 UTF-8 无 BOM 的 settings.json。以下值仅作示例，请替换成本机绝对路径、模型名和指向同一服务器的本地 HTTP 代理端口。不要填写 API 密钥。
 
 ~~~json
 {
@@ -175,7 +175,7 @@ sudo python3 /usr/local/sbin/google_route.py status
 
 安装桌面版 Chrome。在私人工具目录用启动器对应的 Python 执行 `python -m pip install --target deps playwright==1.66.0`，无需下载其他浏览器。首次运行 `google-check.cmd login`，在独立窗口登录 Gemini 和 AI Studio，确认账号后关闭该窗口。会话仅保存在本机 %LOCALAPPDATA%\GoogleRouteBrowser，勿分享该目录。登录过期时重复此步骤。CLI 使用自己的登录状态，请自行核对账号。
 
-只在手动启动时检查。检测窗口会自动打开并关闭，期间请勿操作。Gemini 检查登录后的导航和输入栏，AI Studio 检查模型标识及设置并捕获地区报错，两者均不发送提示词。Antigravity CLI 每轮发送一次最短模型测试。日志只记录状态和线路，不记录网页内容。网页改版、非中英文界面、模型未加载等均可能产生 unknown。出现 login 或 unknown 时自动模式保留原线路。region- 后的数字依次代表 0 Gemini、1 AI Studio、2 Antigravity，可组合。三项独立判断，共用一条 Google 线路，若两边各有失败则不切换。仅诊断模式会显示两条线路各自的结果。切换后复测未全部通过会请求回退。无需更改已有双线路服务器组件。
+只在手动启动时检查。检测窗口会自动打开并关闭，期间请勿操作。Gemini 检查登录后的导航和输入栏，AI Studio 检查 ListModels 请求，要求 HTTP 200 且 JSON 包含 Gemini 模型标识，并捕获明确的地区报错，两者均不发送提示词。Antigravity CLI 每轮发送一次最短模型测试。仅对 unknown 项额外重试一次，CLI 重试会再消耗一次请求。登录提示或明确的地区错误不重试。普通 403、空列表、缺少请求、无法解析均视为 unknown。日志只保留模型列表的 HTTP 状态码及判断结果，不保存响应内容。日志只记录状态和线路，不记录网页内容。网页改版、非中英文界面、模型未加载等均可能产生 unknown。出现 login 或 unknown 时自动模式保留原线路。region- 后的数字依次代表 0 Gemini、1 AI Studio、2 Antigravity，可组合。三项独立判断，共用一条 Google 线路，若两边各有失败则不切换。仅诊断模式会显示两条线路各自的结果。切换后复测未全部通过会请求回退。无需更改已有双线路服务器组件。
 
 | 命令 | 行为 |
 |---|---|
@@ -192,7 +192,7 @@ sudo python3 /usr/local/sbin/google_route.py status
 
 ## 可选的 WARP 出口观测与故障关联
 
-适用于已有双线路组件、systemd、Python 3.10+ 和本机 WARP SOCKS5 端口 40000 的服务器。备份后运行 `sudo bash install-observer.sh`。安装时采一次，随后每小时第 0、15、30、45 分钟执行。电脑关机不影响采样。定时任务不调用模型、不切换线路、不重启代理服务。
+适用于已有双线路组件、systemd、Python 3.10+ 和本机 WARP SOCKS5 端口 40000 的服务器。备份后运行 `sudo bash install-observer.sh`。安装时采一次，随后每分钟执行，30 天每种地址族约 43,200 个计划样本。已有旧版定时器的服务器重新运行安装脚本后请检查下一次执行时间。电脑关机不影响采样。定时任务不调用模型、不切换线路、不重启代理服务。
 
 本机更新 google_watch.py 和 google-check.cmd，在私人 settings.json 添加 `"observer": true`。手动诊断会通过原 SSH 连接发送线路、阶段和三项状态。记录失败不影响切换判断。运行 `google-check.cmd report` 查看近 30 天汇总。服务器也可执行 `sudo python3 /usr/local/sbin/warp_observer.py report`。
 

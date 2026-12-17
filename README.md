@@ -201,3 +201,19 @@ sudo python3 /usr/local/sbin/google_route.py status
 - 事件取 20 分钟内最近样本，与此前 20 分钟内同地址族的有效样本比较。stable 表示地址相同，unknown 表示证据不足。Cloudflare 跟踪端点返回的地址、地区和机房仅供参考，不能代表 Google 实际记录。采样间隔内的短暂变化可能遗漏。日志中最近的 Connected 状态时间只作辅助线索，并非确切重连时间。
 - 完整 IP 仅存于服务器 /var/lib/warp-observer/observer.db，按 UTC 时间戳滚动保留 30 天，每次写入清理超期数据。停用采集后清理也停止。请勿分享数据库、备份、SSH 配置或日志。
 - 查看定时器用 `systemctl list-timers warp-observer.timer`。停用时执行 `sudo systemctl disable --now warp-observer.timer`，并在本机将 observer 改为 false，保留现有分流。
+
+### WARP 进程健康监测
+
+沿用上面的每分钟任务、SQLite 数据库和 30 天滚动清理。已有分钟监测的服务器备份旧脚本后可直接更新 /usr/local/sbin/warp_observer.py，权限 0700。下一轮自动生效，无需重启 WARP。采集只读取进程、系统时钟和 WARP 服务日志，不改变分流、不自动重启、不调用模型。
+
+打开原关联报告，查看 health 分组。旧记录没有健康数据，统计从升级后开始。
+
+| 字段 | 含义 |
+|---|---|
+| rss_kib、swap_kib | 进程物理内存及交换空间，除以 1024 得 MiB |
+| cpu_pct | 相邻采样之间的平均 CPU 占用，100% 表示一个核心，多核可超过 100% |
+| uptime_s | 当前 WARP 服务进程运行秒数，隧道重连不一定重置 |
+| hangs、warnings | 看门狗首次告警 hang_tick=1 的轮数，以及所有主循环卡顿告警条数 |
+| reconnects | WARP 明确报告连接失败后自动重连的次数，不把服务启动计为重连 |
+
+last 是最近一次读数，peak 是采样最大值，sum 是有效区间合计，valid 是有效记录数。None 表示缺少数据。首次采样、进程更换、相隔超过 150 秒等情况下不计算 CPU 差值。日志按相邻时间区间计数，不保存原文。时钟回拨、日志缺失或长时间停采会影响统计。分钟采样可能错过秒级峰值，不能仅凭一条读数判断内存泄漏。原始数据和个人备份请留在私有环境。

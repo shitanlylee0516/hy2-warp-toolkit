@@ -31,3 +31,4 @@ jobs:
           bash -n install-observer.sh
           python3 test_observer.py
           python3 test_studio.py
+          python3 test_health.py

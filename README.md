@@ -189,3 +189,15 @@ sudo python3 /usr/local/sbin/google_route.py status
 服务器探测临时监听回环地址 39424 或 39426，通过 SSH 转发，仅允许指定 Google TCP 目标，最长 150 秒。正式切换前备份至 /var/backups/google-dual/ 下独立目录。先检查两个候选配置，再依次重启 TCP 和 HY2，连接会短暂中断。正式线路三项复测成功后确认，否则尝试回退。未确认时服务器 240 秒定时器触发回退。该定时器只在切换时创建，服务器重启会清除临时定时器。
 
 若切换时服务器重启、SSH 中断或另有配置编辑，检查 google_watch.log、两项服务状态和 /var/backups/google-dual/pending.json。仍有待确认记录时，核对其中 token 与备份后可在服务器用 sudo python3 /usr/local/sbin/google_route.py rollback TOKEN 恢复。遇到外部配置变化须人工核对，避免覆盖。请勿公开日志、备份或个人配置。
+
+## 可选的 WARP 出口观测与故障关联
+
+适用于已有双线路组件、systemd、Python 3.10+ 和本机 WARP SOCKS5 端口 40000 的服务器。备份后运行 `sudo bash install-observer.sh`。安装时采一次，随后每小时第 0、15、30、45 分钟执行。电脑关机不影响采样。定时任务不调用模型、不切换线路、不重启代理服务。
+
+本机更新 google_watch.py 和 google-check.cmd，在私人 settings.json 添加 `"observer": true`。手动诊断会通过原 SSH 连接发送线路、阶段和三项状态。记录失败不影响切换判断。运行 `google-check.cmd report` 查看近 30 天汇总。服务器也可执行 `sudo python3 /usr/local/sbin/warp_observer.py report`。
+
+- samples 中 ok、unknown 和 changes 分别表示有效采样、无法确认和相邻有效样本的 IP 变化次数。
+- events 示例 v6.prod.STUDIO.changed.region 表示日常 IPv6 检测中，AI Studio 报地区错误且最近两次采样的 IPv6 地址不同。isolated 为隔离测试，post 为切换后复测。每项统计是检测次数，同一故障可能产生多条记录。
+- 事件取 20 分钟内最近样本，与此前 20 分钟内同地址族的有效样本比较。stable 表示地址相同，unknown 表示证据不足。Cloudflare 跟踪端点返回的地址、地区和机房仅供参考，不能代表 Google 实际记录。采样间隔内的短暂变化可能遗漏。日志中最近的 Connected 状态时间只作辅助线索，并非确切重连时间。
+- 完整 IP 仅存于服务器 /var/lib/warp-observer/observer.db，按 UTC 时间戳滚动保留 30 天，每次写入清理超期数据。停用采集后清理也停止。请勿分享数据库、备份、SSH 配置或日志。
+- 查看定时器用 `systemctl list-timers warp-observer.timer`。停用时执行 `sudo systemctl disable --now warp-observer.timer`，并在本机将 observer 改为 false，保留现有分流。

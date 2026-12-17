@@ -10,7 +10,7 @@ if not exist "%~dp0settings.json" (
 )
 
 set "MODE=auto"
-for %%G in (status diagnose ipv4 ipv6 login auto) do if /i "%~1"=="%%G" set "MODE=%%G"
+for %%G in (status diagnose ipv4 ipv6 login report auto) do if /i "%~1"=="%%G" set "MODE=%%G"
 set "PY_BIN=python"
 if defined GOOGLE_WATCH_PYTHON (
     set "PY_BIN=%GOOGLE_WATCH_PYTHON%"

@@ -28,3 +28,5 @@ jobs:
           python3 test_guard.py
           python3 test_watch.py
           python3 test_products.py
+          bash -n install-observer.sh
+          python3 test_observer.py

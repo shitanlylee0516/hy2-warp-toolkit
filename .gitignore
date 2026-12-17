@@ -38,3 +38,7 @@ google_watch_state.json
 deps/
 GoogleRouteBrowser/
 *.bundle
+
+*.db
+*.db-*
+*.sqlite*

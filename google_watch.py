@@ -101,7 +101,7 @@ def run_sexec(
     settings: dict,
     remote_args: str,
     expect_gd: bool = True,
-    timeout: int = 30,
+    timeout: int = 30, script=REMOTE_SCRIPT,
 ) -> str:
     sexec = str(Path(settings["bitvise"]) / "sexec.exe")
     cmd = [
@@ -109,7 +109,7 @@ def run_sexec(
         f"-profile={settings['profile']}",
         "-unat=y",
         "-exitZero",
-        f"-cmd=python3 {REMOTE_SCRIPT} {remote_args}",
+        f"-cmd=python3 {script} {remote_args}",
     ]
     res = run_hidden(
         cmd,
@@ -175,6 +175,16 @@ def run_model_test(settings, proxy_port=None):
     except Exception:
         cli = "unknown"
     log.info("Gemini=%s AI-Studio=%s Antigravity=%s", *pages, cli)
+    if settings.get("observer") is True and "_phase" in settings:
+        try:
+            ver, stage = settings["_phase"]
+            statuses = (*pages, cli)
+            if ver in (4,6) and all(x in ("ok","login","unknown","region") for x in statuses):
+                result = run_sexec(settings, f"event {ver} {stage} " + " ".join(statuses),
+                                   timeout=8, script="/usr/local/sbin/warp_observer.py")
+                log.info("Recent WARP IPv%d sample comparison=%s", ver, result)
+        except Exception:
+            log.warning("Observer unavailable; continuing diagnosis")
     return products.combine((*pages, cli))
 
 
@@ -265,6 +275,7 @@ def probe_isolated(settings: dict, version: int, logger: logging.Logger) -> str:
             shell=False,
         )
         wait_for_stnlc_socket(local_port, proc.pid)
+        settings["_phase"] = (version, "isolated")
         result = run_model_test(settings, proxy_port=local_port)
         if proc.poll() is not None:
             result = "unknown"
@@ -340,6 +351,7 @@ def apply_and_verify(settings: dict, target_v: int, logger: logging.Logger) -> i
             logger.error("Rollback failed after poll timeout: %s", type(exc).__name__)
         return 1
 
+    settings["_phase"] = (target_v, "post")
     prod_res = run_model_test(settings)
     logger.info("Post-apply production products result=%s", prod_res)
     if prod_res == "ok":
@@ -363,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--settings", required=True, help="Absolute path to settings JSON")
     parser.add_argument(
         "--mode",
-        choices=("auto", "diagnose", "status", "ipv4", "ipv6", "login"),
+        choices=("auto", "diagnose", "status", "ipv4", "ipv6", "login", "report"),
         default="diagnose",
     )
     args = parser.parse_args(argv)
@@ -376,6 +388,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.mode in ("auto","ipv4","ipv6") and settings.get("require_local_port"):
             with socket.create_connection(("127.0.0.1", int(settings["require_local_port"])), timeout=3):
                 pass
+        if args.mode == "report":
+            report = json.loads(run_sexec(settings,"report",script="/usr/local/sbin/warp_observer.py"))
+            for group,counts in report.items():
+                print(group, "(30 days)")
+                for name,count in counts.items():
+                    print(" ",name,count)
+            return 0
         if args.mode == "login":
             import products
             chrome = next(Path(os.environ[k]) / "Google/Chrome/Application/chrome.exe"
@@ -408,6 +427,7 @@ def main(argv: list[str] | None = None) -> int:
             logger.info("Diagnose summary: IPv4=%s IPv6=%s", r4, r6)
             return 0 if ("ok" in (r4, r6)) else 1
 
+        settings["_phase"] = (current_v, "prod")
         prod_res = run_model_test(settings)
         logger.info("Production products result=%s", prod_res)
         if prod_res == "ok":

@@ -37,6 +37,47 @@ def w_atom(p, data, mode=0o600, uid=0, gid=0):
 def sha(p):
     return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
+def ordinary_google_rules():
+    exclusions = [
+        "gemini.google.com",
+        "aistudio.google.com",
+        "accounts.google.com",
+        "oauth2.googleapis.com",
+        "www.google.com",
+        "generativelanguage.googleapis.com",
+        "cloudaicompanion.googleapis.com",
+        "cloudcode-pa.googleapis.com",
+        "daily-cloudcode-pa.googleapis.com",
+        "aisandbox-pa.googleapis.com",
+        "alkalimakersuite-pa.clients6.google.com",
+        "aida.googleapis.com",
+        "antigravity.google.com",
+        "antigravity-pa.googleapis.com",
+    ]
+    base_rules = [
+        {"network": "tcp"},
+        {"domain_suffix": ["google.com", "googleapis.com"]},
+        {"domain_suffix": list(exclusions), "invert": True},
+    ]
+    return [
+        {
+            "type": "logical",
+            "mode": "and",
+            "rules": [dict(r) for r in base_rules],
+            "action": "resolve",
+            "server": "security-local",
+            "strategy": "prefer_ipv6",
+        },
+        {
+            "type": "logical",
+            "mode": "and",
+            "rules": [dict(r) for r in base_rules] + [{"ip_cidr": ["0.0.0.0/0", "::/0"]}],
+            "action": "route",
+            "outbound": "warp-google",
+        },
+    ]
+
+
 def match_m(r):
     return all(r.get(k) == v for k, v in M.items())
 
@@ -87,6 +128,9 @@ def cmd_probe(a):
     _, i = cur_v(c)
     rules = c["route"]["rules"]
     kept = [r for r in rules if isinstance(r, dict) and (r.get("action") == "sniff" or (r.get("action") == "route-options" and r.get("override_address","").endswith((".google.com",".googleapis.com"))))]
+    ordinary = ordinary_google_rules()
+    if rules[i-len(ordinary):i] == ordinary:
+        kept.extend(ordinary)
     kept.extend(rules[i:i + 3])
     kept.append({"action": "reject"})
     c["inbounds"] = [{"type": "mixed", "listen": "127.0.0.1", "listen_port": 39420 + v}]

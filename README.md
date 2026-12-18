@@ -62,10 +62,11 @@ sudo bash install-hy2.sh --ip YOUR_PUBLIC_IPV4 --email you@example.com --accept-
                                       两条节点使用相同分流
 ~~~
 
-- 对 `google.com`、`googleapis.com` 及其子域的 TCP 请求，两个入口新装时默认只解析 IPv4，并向 WARP 提交数字 IPv4 目标。无法匹配 IPv4 时拒绝连接，避免回落到旧规则。
-- 包括 Gemini、AI Studio、Google 登录和相关 API。其他独立域名（如 YouTube、Meta）沿用原规则。未识别域名的纯 IP 请求不在此范围。
+- 普通 `google.com` 和 `googleapis.com` 子域的 TCP 连接通过 WARP 优先使用 IPv6，只有 A 记录时可使用 IPv4。无记录时不改走直连。此策略不要求服务器具备原生 IPv6。
+- Gemini、AI Studio、Antigravity 及共用登录等指定域名保留严格的双线路选择，初始为 IPv4。完整例外列表见安装器的 `ordinary_google_rules()`。新域名需复核。Meta、Claude 等维持原规则。
+- YouTube 提示离线时分开检查首页、联网检测和实际播放。若某个 googlevideo.com 主机在多家 DNS 均返回 NXDOMAIN，可刷新播放器获取新地址，不要把签名视频链接固定到其他主机。
 - 新安装生成配置时生效，下载更新不会改动现有部署。此设置不固定公网出口 IP，也不保证地区判定或账号资格。
-- YouTube、youtu.be、youtube-nocookie、googlevideo、ytimg、ggpht 走同一 WARP，减少跳转前后的出口差异。
+- YouTube 网页、播放接口、视频和图片等指定域名的 TCP 连接优先匹配独立规则，固定经 WARP IPv4，不跟随 AI 线路切换。范围见安装器 YOUTUBE_DOMAINS。没有 A 记录会拒绝连接。该策略针对 IPv6 播放接口超时，不能修复上游已撤销的域名。
 - Muse、Meta、Facebook、Instagram 及列出的相关资源域名走 WARP。
 - 相关域名 UDP 443 被拒绝，使支持回落的客户端使用 TCP；其他流量默认走 VPS 原出口。
 - 拒绝回环、私网、链路本地和云元数据目标；WARP SOCKS 只监听本机 40000。
@@ -143,7 +144,7 @@ bash install-hy2.sh --plan --domain node.example.com --email you@example.com
 
 ## Google 双线路工具（按需启用）
 
-本工具独立于安装器。默认不安装计划任务，不持续发请求。新节点初始使用 IPv4。切换只改两个入口中 Google TCP 的解析策略和地址匹配，要求域名与目标地址族同时匹配。已有 IPv4 旧模板切换时也会修正这一条件。请勿通过重装节点升级。
+本工具独立于安装器。默认不安装计划任务，不持续发请求。新节点的 AI 专用规则初始使用 IPv4。切换只改两个入口中 Google TCP 的解析策略和地址匹配，要求域名与目标地址族同时匹配。已有 IPv4 旧模板切换时也会修正这一条件。请勿通过重装节点升级。
 
 ### 部署
 
@@ -175,7 +176,7 @@ sudo python3 /usr/local/sbin/google_route.py status
 
 安装桌面版 Chrome。在私人工具目录用启动器对应的 Python 执行 `python -m pip install --target deps playwright==1.66.0`，无需下载其他浏览器。首次运行 `google-check.cmd login`，在独立窗口登录 Gemini 和 AI Studio，确认账号后关闭该窗口。会话仅保存在本机 %LOCALAPPDATA%\GoogleRouteBrowser，勿分享该目录。登录过期时重复此步骤。CLI 使用自己的登录状态，请自行核对账号。
 
-只在手动启动时检查。检测窗口会自动打开并关闭，期间请勿操作。Gemini 检查登录后的导航和可见、可编辑的对话输入栏，不依赖轮换提示文字，AI Studio 检查 ListModels 请求，要求 HTTP 200 且 JSON 包含 Gemini 模型标识，并捕获明确的地区报错，两者均不发送提示词。Antigravity CLI 每轮发送一次最短模型测试。仅对 unknown 项额外重试一次，CLI 重试会再消耗一次请求。登录提示或明确的地区错误不重试。普通 403、空列表、缺少请求、无法解析均视为 unknown。日志只保留模型列表的 HTTP 状态码及判断结果，不保存响应内容。日志只记录状态和线路，不记录网页内容。网页改版、非中英文界面、模型未加载等均可能产生 unknown。出现 login 或 unknown 时自动模式保留原线路。region- 后的数字依次代表 0 Gemini、1 AI Studio、2 Antigravity，可组合。三项独立判断，共用一条 Google 线路，若两边各有失败则不切换。仅诊断模式会显示两条线路各自的结果。切换后复测未全部通过会请求回退。无需更改已有双线路服务器组件。
+只在手动启动时检查。检测窗口会自动打开并关闭，期间请勿操作。Gemini 检查登录后的导航和可见、可编辑的对话输入栏，不依赖轮换提示文字，AI Studio 检查 ListModels 请求，要求 HTTP 200 且 JSON 包含 Gemini 模型标识，并捕获明确的地区报错，两者均不发送提示词。Antigravity CLI 每轮发送一次最短模型测试。仅对 unknown 项额外重试一次，CLI 重试会再消耗一次请求。登录提示或明确的地区错误不重试。普通 403、空列表、缺少请求、无法解析均视为 unknown。日志只保留模型列表的 HTTP 状态码及判断结果，不保存响应内容。日志只记录状态和线路，不记录网页内容。网页改版、非中英文界面、模型未加载等均可能产生 unknown。出现 login 或 unknown 时自动模式保留原线路。region- 后的数字依次代表 0 Gemini、1 AI Studio、2 Antigravity，可组合。三项独立判断，共用一条 Google 线路，若两边各有失败则不切换。仅诊断模式会显示两条线路各自的结果。切换后复测未全部通过会请求回退。旧节点需同步升级 google_route.py 和两条入口的规则才能在探测与日常访问中使用同一回退策略。
 
 | 命令 | 行为 |
 |---|---|

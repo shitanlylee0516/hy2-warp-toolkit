@@ -71,6 +71,94 @@ def validate(domain, email, port, mode='domain'):
     if not isinstance(port, int) or (port != 443 and not (1024 <= port <= 65535 and port != 40000)):
         raise ValueError('HY2 UDP port must be 443 or 1024..65535, excluding 40000.')
 
+YOUTUBE_DOMAINS = [
+    "youtube.com",
+    "youtu.be",
+    "youtube-nocookie.com",
+    "googlevideo.com",
+    "ytimg.com",
+    "ggpht.com",
+    "youtubei.googleapis.com",
+    "youtube.googleapis.com",
+    "youtubeembeddedplayer.googleapis.com",
+    "youtube-nocookie.googleapis.com",
+]
+
+
+def youtube_ipv4_rules():
+    domains = list(YOUTUBE_DOMAINS)
+    return [
+        {
+            "network": "tcp",
+            "domain_suffix": list(domains),
+            "action": "resolve",
+            "server": "security-local",
+            "strategy": "ipv4_only",
+        },
+        {
+            "type": "logical",
+            "mode": "and",
+            "rules": [
+                {
+                    "network": "tcp",
+                    "domain_suffix": list(domains),
+                },
+                {
+                    "ip_cidr": ["0.0.0.0/0"],
+                },
+            ],
+            "action": "route",
+            "outbound": "warp-google",
+        },
+        {
+            "network": "tcp",
+            "domain_suffix": list(domains),
+            "action": "reject",
+        },
+    ]
+
+
+def ordinary_google_rules():
+    exclusions = [
+        "gemini.google.com",
+        "aistudio.google.com",
+        "accounts.google.com",
+        "oauth2.googleapis.com",
+        "www.google.com",
+        "generativelanguage.googleapis.com",
+        "cloudaicompanion.googleapis.com",
+        "cloudcode-pa.googleapis.com",
+        "daily-cloudcode-pa.googleapis.com",
+        "aisandbox-pa.googleapis.com",
+        "alkalimakersuite-pa.clients6.google.com",
+        "aida.googleapis.com",
+        "antigravity.google.com",
+        "antigravity-pa.googleapis.com",
+    ]
+    base_rules = [
+        {"network": "tcp"},
+        {"domain_suffix": ["google.com", "googleapis.com"]},
+        {"domain_suffix": list(exclusions), "invert": True},
+    ]
+    return [
+        {
+            "type": "logical",
+            "mode": "and",
+            "rules": [dict(r) for r in base_rules],
+            "action": "resolve",
+            "server": "security-local",
+            "strategy": "prefer_ipv6",
+        },
+        {
+            "type": "logical",
+            "mode": "and",
+            "rules": [dict(r) for r in base_rules] + [{"ip_cidr": ["0.0.0.0/0", "::/0"]}],
+            "action": "route",
+            "outbound": "warp-google",
+        },
+    ]
+
+
 def config(s):
     deny = {'ip_cidr': PRIVATE, 'action': 'reject'}
     rules = [deny, {'domain_suffix': ['localhost', 'local'], 'action': 'reject'},
@@ -78,6 +166,8 @@ def config(s):
              {'domain_suffix': SUFFIXES, 'network': 'udp', 'port': 443, 'action': 'reject'}]
     google_hosts = [h for h in HOSTS if h.endswith(('.google.com', '.googleapis.com'))] + ['accounts.google.com', 'oauth2.googleapis.com', 'www.google.com']
     rules += [{'domain': [h], 'network': 'tcp', 'action': 'route-options', 'override_address': h} for h in google_hosts]
+    rules += youtube_ipv4_rules()
+    rules += ordinary_google_rules()
     rules += [
         {'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp', 'action': 'resolve', 'server': 'security-local', 'strategy': 'ipv4_only'},
         {'type': 'logical', 'mode': 'and', 'rules': [{'domain_suffix': ['google.com', 'googleapis.com'], 'network': 'tcp'}, {'ip_cidr': ['0.0.0.0/0']}], 'action': 'route', 'outbound': 'warp-google'},
